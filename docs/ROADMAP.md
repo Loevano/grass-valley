@@ -93,7 +93,9 @@ assignment, phase clocks, source geometry and pending-output ownership, with fro
 ordinary/chunked work, wait, return, depletion, deposit and cancellation coverage.
 Read-only milestones 1a–1h and 1i.a's claim/phase boundary are implemented. The
 [R20 milestone plan](RUST_MIGRATION.md#r20-milestone-plan) retains individual remaining
-tasks: next is 1i.b processor/workshop production, then 1i.c agricultural activity
+tasks: 1i.b.1 strict native processor observation validation is implemented; next is
+1i.b.2 checked processor configuration/production wire projections, then 1i.b.3
+legacy workshop queues and the paired completion audit, followed by 1i.c agricultural activity
 and 1i.d source/status metadata, suspended gathering and the production audit.
 These are followed by transport/fishing/livestock, independent
 town maps, mounted founders and the snapshot completion audit. Mounted

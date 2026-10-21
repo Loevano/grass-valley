@@ -737,3 +737,74 @@ fn request_id_exhaustion_and_duplicate_saved_ids_cannot_reset_order_history() {
     );
     assert_eq!(f, before);
 }
+
+impl Fixture {
+    fn observe(&self) -> Result<(), Error> {
+        let residents = (1..=3)
+            .map(|i| lantern_host::population::Resident {
+                actor: a(i),
+                name: format!("Worker {i}"),
+                worker: self.worker.clone(),
+                assignment: Some(b(1)),
+            })
+            .collect::<Vec<_>>();
+        let before = self.clone();
+        let result = self.processors.validate_observation(
+            &self.town,
+            &self.ledger,
+            &residents,
+            &BTreeMap::from([(b(1), self.workplace.clone())]),
+        );
+        assert_eq!(self, &before);
+        result
+    }
+}
+
+#[test]
+fn frozen_workshop_queue_head_partial_reload_cancel_and_final_unload() {
+    let mut f = Fixture::new("workshop");
+    f.admit(goods(&[("wood", 10.), ("planks", 10.)]), Stock::default());
+    let head = f.queue("tools", 2);
+    let tail = f.queue("crafted_axe", 1);
+    f.observe().unwrap();
+    f.work(0.125);
+    f.observe().unwrap();
+    f.reload();
+    f.observe().unwrap();
+    f.cancel(tail);
+    f.observe().unwrap();
+    f.cancel(head);
+    f.observe().unwrap();
+    f.admit(goods(&[("wood", 10.), ("planks", 10.)]), Stock::default());
+    f.queue("tools", 1);
+    assert!(matches!(f.advance(1, 100.), Outcome::Completed(_)));
+    f.observe().unwrap();
+    f.unload(0.125);
+    f.reload();
+    f.observe().unwrap();
+    f.advance(1, 1.);
+    f.observe().unwrap();
+}
+
+#[test]
+fn frozen_workshop_stale_head_and_request_override_refuse_without_changes() {
+    let mut f = Fixture::new("workshop");
+    f.admit(goods(&[("wood", 10.), ("planks", 10.)]), Stock::default());
+    f.queue("tools", 2);
+    f.work(0.125);
+    f.observe().unwrap();
+    let mut saved: Value = serde_json::from_str(&f.processors.encode(&f.town).unwrap()).unwrap();
+    saved["jobs"][0][1]["output"] = "crafted_axe".into();
+    // Restart permits inactive obsolete outputs for authoritative reset.
+    saved["jobs"][0][1]["active"] = false.into();
+    saved["jobs"][0][1]["elapsed"] = 0.into();
+    f.processors = Processors::decode(&saved.to_string(), &f.town, &f.ledger).unwrap();
+    assert!(f.observe().is_err());
+    f.processors = Processors::default();
+    f.town.set_task(&a(1), Task::Idle).unwrap();
+    f.workplace.request = Some(Request {
+        recipe: "tools".into(),
+        remaining: q(9.),
+    });
+    assert!(f.observe().is_err());
+}

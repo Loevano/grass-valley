@@ -269,7 +269,7 @@ only after work is performed. Keep unfinished stages visible in the roadmap.
 | R17 | Fishing, boats, animals, and horses | R16 | Slices 1–3 implemented offline: saved piers, land fishing, boat/crew voyages, species cargo, exploration boats, barn growth/keepers and manual butchery; slice 4 (horses/riding) remains |
 | R18 | Residents, villages, trade, and adventures | R17 | Slices 1–3 implemented offline: population, village routines/restocks, NPC roster/gifts/stories/tools/equipment, town trades and founder activities with owner reload; slice 4 and durable/live integration remain |
 | R19 | Durable Rust saves and recovery | R18 | Slices 1–3 implemented at offline native/tool boundary: snapshots `9217d66`, atomic generations `bb547bf`, `feat: add explicit save copy archive and recovery tools` (this change); [scope and rollback limits](RUST_SAVES.md). Python archival is explicitly approved as preserved-only; playable legacy actor hydration, live host integration and native reverse export remain compatibility gates |
-| R20 | HTTP, accounts, and world lifecycle | R19; R17.4/R18.4 for dependent milestones | Read-only milestones 1a–1h and 1i.a claim/phase boundary implemented; next: 1i.b processors/workshops. Remaining snapshot and live integration work is itemized in the R20 milestone plan; slices 2–3 not started |
+| R20 | HTTP, accounts, and world lifecycle | R19; R17.4/R18.4 for dependent milestones | Read-only milestones 1a–1h and 1i.a claim/phase boundary implemented; next: 1i.b.2 processor wire projections. Remaining snapshot and live integration work is itemized in the R20 milestone plan; slices 2–3 not started |
 | R21 | Browser compatibility and playable Rust checkpoint | R20 | Not started |
 | R22 | Shared-destination routing | R21 | Not started |
 | R23 | Cross-host benchmarks and release readiness | R22, or documented deferral | Not started |
@@ -4603,7 +4603,7 @@ child 1h.a and workplace children 1h.b.1–1h.b.2 have passed their acceptance c
 R12 retains construction walks; R11 deliberately discards derived worker routes,
 cursors and playback on model restoration. The separate immutable native observation
 checkpoint preserves already-confirmed presentation evidence without installing it
-into an actor, navigation service or gameplay clock. Next is **1i.b** after the 1i.a claim/phase boundary below; live work remains deferred.
+into an actor, navigation service or gameplay clock. Next is **1i.b.2** after the native processor observation boundary below; live work remains deferred.
 
 | ID | Completed boundary | Status |
 | --- | --- | --- |
@@ -4617,9 +4617,18 @@ invocation implements one named child; the parent stays open until all pass.
 | ID | Deliverable and acceptance boundary | Status |
 | --- | --- | --- |
 | 1i.a | Woodcutting claims, camp/source identity and production phase clocks; active/waiting/interrupted/reloaded ordinary/chunked snapshots, stale/missing owners and private-field refusal. Pending output remains checked by R13 ledger; transport remains 1j. | Implemented at claim/phase boundary; labels remain 1i.d |
-| 1i.b | Processor/workshop production, recipes, input reservations, queues and clocks; active/interrupted/reloaded snapshots and stale/private refusal against R15 owners. | Pending; 1i.a |
+| 1i.b | Processor/workshop production, recipes, input reservations, queues and clocks; active/interrupted/reloaded snapshots and stale/private refusal against R15 owners. | Open; native observation child 1i.b.1 implemented; wire children below |
 | 1i.c | Farm/orchard assignments, actions, claims, water rounds, clocks and feature playback; active/interrupted/reloaded snapshots against R16 owners. | Pending; 1i.b |
 | 1i.d | Public `work_target`/`production_status` metadata across production families, suspended gathering observations, and complete production-field/owner audit. Preserve strict refusal until independent evidence exists; no unchecked labels or source dictionaries. | Pending; 1i.a–1i.c |
+
+Milestone **1i.b** has three named children so native observation validation,
+wire configuration evidence and legacy queue identity remain separately reviewable:
+
+| ID | Deliverable and acceptance boundary | Status |
+| --- | --- | --- |
+| 1i.b.1 | Strict nonmutating R15 job observation against independent roster/configuration: current workplace/task, assignment/profession, recipe, productive/phase clocks, pending-output workplace and retained grain/workshop queue membership. Active/wait/unload/reload/cancel and stale-evidence native cases. | Implemented; evidence below; no HTTP admission change |
+| 1i.b.2 | Persist independently checked recipe/configuration and production observations; project public `production_work`, grain queues and reserved inputs; ordinary/chunked active/interrupted/reloaded full snapshots, missing/stale/private refusals. Connect 1i.b.1; include suspension evidence without mutating jobs. | Pending; 1i.b.1; next milestone |
+| 1i.b.3 | Checked legacy workshop request-ID mapping, ordered `craft_queue`, fractional head/reload/cancellation and complete processor/workshop field/privacy audit with paired ordinary/chunked snapshots. | Pending; 1i.b.2; closes parent 1i.b only after all acceptance cases |
 
 Every row includes public-field privacy, explicit optional/default behavior and
 unknown/stale-state rejection. GET remains frozen and read copies remain locked and
@@ -4670,6 +4679,44 @@ failure behavior. Do not treat read-only synthetic fixtures as playable-save evi
 Keep Python the default and Rust experimental. Record uncovered integration with a
 named owner; complete the parent audit only after its required cases actually pass.
 ```
+
+### R20 slice 1i.b.1 — Native processor observation boundary
+
+`Processors::validate_observation` now checks R15 jobs against separately supplied
+R18 residents and workplace configurations without performing restart cleanup.
+Restart decoding intentionally retains jobs after movement, reassignment or task
+interruption for a later authoritative cancellation; those stale jobs cannot serve
+as frozen observation evidence. The strict check requires matching completed sites,
+storage/equipment, assignments/professions, task targets, selected output and clocks.
+Productive job elapsed is separate from R11 task elapsed: outbound/working phase
+clocks are zero; unload phase clocks may reach 0.65 seconds. Active recipe clocks
+retain R15's recipe bounds. Pending output belonging to a job cannot be owned by
+another workplace. Missing jobs for processor work tasks refuse.
+
+Retained grain/workshop queues require their independently configured completed
+workplaces. Workshop requests come exclusively from the native queue, and an empty
+final queue admits an inactive zero-clock job for unloading. A caller-provided
+request cannot override the queue. Existing strict R15 decoders continue to own
+queue order, ID uniqueness, amount/remaining bounds and private-field rejection.
+The method borrows all owners immutably; passing and refusal tests compare state.
+
+This completes only **1i.b.1**. No HTTP gate is relaxed. Persisted independent
+configuration/production observations, input-reservation/wire comparisons and
+suspended jobs belong to **1i.b.2**; opaque legacy workshop IDs and the paired
+snapshot/field completion audit belong to **1i.b.3**. The parent **1i.b** remains
+open. Existing HTTP fixtures remain generic movement evidence, not processor
+admission evidence. Python remains the playable default.
+
+Validation: `python3 tools/check.py --list` selected only `rust:lantern-host`.
+`python3 tools/check.py` passed package formatting, all **503 host tests/doctests**
+(including seven new native observation cases) and all-target Clippy with warnings
+denied. The Markdown/JSON report and native test log in
+`performance-results/20261021-002229/` were inspected: no failed or ignored tests.
+New-test fixture mistakes (resource name, route retry and released inputs after
+cancellation) were fixed during targeted development; these tests did not exist at
+starting revision `7a30836`. No existing test failure was observed.
+Performance comparisons were not run: this adds an unused strict compatibility
+boundary, with no optimization or runtime performance claim.
 
 ### R20 slice 1i.a — Frozen woodcutting claims and production phases
 

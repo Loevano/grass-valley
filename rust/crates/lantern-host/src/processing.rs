@@ -17,6 +17,7 @@ use lantern_core::{
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+mod observation;
 mod workshop;
 pub use workshop::WorkshopOrder;
 

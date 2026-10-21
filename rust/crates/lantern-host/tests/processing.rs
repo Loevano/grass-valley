@@ -821,3 +821,227 @@ fn actual_r14_input_trip_preserves_partial_work_and_ledger_reservations() {
     close(f.processors.elapsed(&a(1)).unwrap().get(), 1.);
     assert!(matches!(f.advance(1, 2.), Outcome::Completed(_)));
 }
+
+impl Fixture {
+    fn observe(&self) -> Result<(), Error> {
+        let residents = (1..=3)
+            .map(|i| lantern_host::population::Resident {
+                actor: a(i),
+                name: format!("Worker {i}"),
+                worker: self.worker.clone(),
+                assignment: Some(b(1)),
+            })
+            .collect::<Vec<_>>();
+        let before = (
+            self.town.clone(),
+            self.ledger.clone(),
+            self.processors.clone(),
+        );
+        let result = self.processors.validate_observation(
+            &self.town,
+            &self.ledger,
+            &residents,
+            &BTreeMap::from([(b(1), self.workplace.clone())]),
+        );
+        assert_eq!(
+            (
+                self.town.clone(),
+                self.ledger.clone(),
+                self.processors.clone()
+            ),
+            before
+        );
+        result
+    }
+}
+
+#[test]
+fn frozen_processors_observe_wait_work_unload_and_reload_without_effects() {
+    let mut f = Fixture::new("sawpit", goods(&[("wood", 10.)]));
+    f.start(1);
+    f.observe().unwrap();
+    f.ready(1, RouteOutcome::Unreachable);
+    f.observe().unwrap();
+    f.town
+        .request_route(&a(1), Destination::Building(b(1)), NavigationRevision(1))
+        .unwrap();
+    f.ready(1, RouteOutcome::Arrived);
+    assert!(matches!(f.advance(1, 0.125), Outcome::Working { .. }));
+    f.observe().unwrap();
+    f.processors =
+        Processors::decode(&f.processors.encode(&f.town).unwrap(), &f.town, &f.ledger).unwrap();
+    f.observe().unwrap();
+    assert!(matches!(f.advance(1, 100.), Outcome::Completed(_)));
+    f.observe().unwrap();
+    assert_eq!(f.unload(1, 0.125), Outcome::Unloading);
+    f.observe().unwrap();
+    f.advance(1, 1.);
+    f.observe().unwrap();
+    f.processors
+        .cancel(&mut f.town, &mut f.ledger, &a(1))
+        .unwrap();
+    f.observe().unwrap();
+}
+
+#[test]
+fn frozen_restart_stale_jobs_are_refused_without_cancelling_or_losing_progress() {
+    for case in ["moved", "idle", "recipe", "kind", "equipment", "missing"] {
+        let mut f = Fixture::new("sawpit", goods(&[("wood", 10.)]));
+        f.work(0.125);
+        match case {
+            "moved" => {
+                let mut buildings = f.town.buildings().to_vec();
+                buildings[0].location.x += 1;
+                f.town = Town::restore(
+                    owner(),
+                    buildings,
+                    f.town.actors().iter().map(|a| a.state().clone()).collect(),
+                )
+                .unwrap();
+            }
+            "idle" => {
+                f.town.set_task(&a(1), Task::Idle).unwrap();
+            }
+            "recipe" => {
+                f.workplace.recipe = Some("bread".into());
+            }
+            "kind" => {
+                f.workplace.kind = "mill".into();
+            }
+            "equipment" => {
+                f.workplace.equipment.insert("saw".into());
+            }
+            "missing" => {
+                f.processors = Processors::default();
+            }
+            _ => unreachable!(),
+        }
+        f.processors =
+            Processors::decode(&f.processors.encode(&f.town).unwrap(), &f.town, &f.ledger).unwrap();
+        assert!(f.observe().is_err(), "{case}");
+    }
+}
+
+#[test]
+fn frozen_processor_roster_and_configuration_membership_are_required() {
+    let mut f = Fixture::new("mill", goods(&[("wheat", 10.)]));
+    f.work(0.125);
+    let base = lantern_host::population::Resident {
+        actor: a(1),
+        name: "Ada".into(),
+        worker: f.worker.clone(),
+        assignment: Some(b(1)),
+    };
+    let places = BTreeMap::from([(b(1), f.workplace.clone())]);
+    for case in [
+        "missing",
+        "duplicate",
+        "assignment",
+        "profession",
+        "config",
+        "request",
+    ] {
+        let mut residents = vec![base.clone()];
+        let mut places = places.clone();
+        match case {
+            "missing" => residents.clear(),
+            "duplicate" => residents.push(base.clone()),
+            "assignment" => residents[0].assignment = Some(b(2)),
+            "profession" => residents[0].worker = Worker::new("woodworking").unwrap(),
+            "config" => places.clear(),
+            "request" => {
+                places.get_mut(&b(1)).unwrap().request = Some(lantern_host::progression::Request {
+                    recipe: "flour".into(),
+                    remaining: q(1.),
+                })
+            }
+            _ => unreachable!(),
+        }
+        assert!(
+            f.processors
+                .validate_observation(&f.town, &f.ledger, &residents, &places)
+                .is_err(),
+            "{case}"
+        );
+    }
+    f.observe().unwrap();
+}
+
+#[test]
+fn frozen_grain_queue_requires_its_completed_configured_workplace() {
+    let mut f = Fixture::new("bakery", Stock::default());
+    f.processors
+        .queue_grain_work(&f.town, &f.ledger, &b(1), sec(0.375))
+        .unwrap();
+    f.observe().unwrap();
+    assert!(
+        f.processors
+            .validate_observation(&f.town, &f.ledger, &[], &BTreeMap::new())
+            .is_err()
+    );
+    let mut buildings = f.town.buildings().to_vec();
+    buildings[0].construction = ConstructionState::InProgress {
+        remaining: Work::new(1.).unwrap(),
+    };
+    f.town = Town::restore(
+        owner(),
+        buildings,
+        f.town.actors().iter().map(|a| a.state().clone()).collect(),
+    )
+    .unwrap();
+    assert!(f.observe().is_err());
+}
+
+#[test]
+fn frozen_processor_phase_clock_limits_and_pending_workplace_are_checked() {
+    for phase in [
+        WorkPhase::Outbound,
+        WorkPhase::Working,
+        WorkPhase::Returning,
+        WorkPhase::Depositing,
+    ] {
+        let mut f = Fixture::new("sawpit", goods(&[("wood", 10.)]));
+        f.start(1);
+        let clock = if phase == WorkPhase::Depositing {
+            0.65
+        } else {
+            0.
+        };
+        f.town
+            .set_task(
+                &a(1),
+                Task::Work {
+                    workplace: b(1),
+                    target: Destination::Building(b(1)),
+                    phase,
+                    elapsed: sec(clock),
+                },
+            )
+            .unwrap();
+        assert_eq!(f.observe().is_ok(), phase != WorkPhase::Returning);
+        f.town
+            .set_task(
+                &a(1),
+                Task::Work {
+                    workplace: b(1),
+                    target: Destination::Building(b(1)),
+                    phase,
+                    elapsed: sec(clock + 0.001),
+                },
+            )
+            .unwrap();
+        assert!(f.observe().is_err());
+    }
+    let mut f = Fixture::new("sawpit", goods(&[("wood", 10.)]));
+    f.work(100.);
+    let mut stores = f.ledger.stores().to_vec();
+    let pending = stores[0]
+        .pending
+        .remove(&PendingOwner::Worker(a(1)))
+        .unwrap();
+    stores[1]
+        .pending
+        .insert(PendingOwner::Worker(a(1)), pending);
+    f.ledger = Ledger::new(owner(), q(0.), stores, vec![]).unwrap();
+    assert!(f.observe().is_err());
+}
