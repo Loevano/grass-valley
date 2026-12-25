@@ -1,5 +1,8 @@
 //! Disposable protocol fixture builder, never a playable-save conversion tool.
 //! Reads only synthetic test input on stdin and creates a NEW explicit native root.
+#[path = "http_fixture/processing.rs"]
+mod processing_fixture;
+
 use lantern_core::{
     ids::{IdAllocator, Owner, TownId, WorldId},
     model::{ActorState, Building, Cargo, ConstructionState, Task, Town},
@@ -56,6 +59,8 @@ struct World {
     native_agriculture: NativeAgriculture,
     #[serde(default)]
     native_gathering: NativeGathering,
+    #[serde(default)]
+    native_processing: NativeProcessing,
 }
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -63,6 +68,14 @@ struct NativeGathering {
     claims: bool,
     missing: bool,
     stale: bool,
+}
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct NativeProcessing {
+    enabled: bool,
+    missing_config: bool,
+    missing_job: bool,
+    stale_job: bool,
 }
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -150,6 +163,7 @@ fn main() {
                 &w.native_storage,
                 &w.native_agriculture,
                 &w.native_gathering,
+                &w.native_processing,
             )
         } else {
             WorldSnapshot::capture(&model, &states)
@@ -197,6 +211,7 @@ fn populated(
     storage: &NativeStorage,
     agriculture: &NativeAgriculture,
     gathering: &NativeGathering,
+    processing: &NativeProcessing,
 ) -> WorldSnapshot {
     let world: serde_json::Value = serde_json::from_str(text).unwrap();
     let catalog: serde_json::Value =
@@ -1024,6 +1039,16 @@ fn populated(
                 .unwrap();
             }
         }
+    }
+    if processing.enabled {
+        processing_fixture::capture(
+            &towns,
+            &mut states,
+            &world,
+            &all_rules,
+            &builders,
+            processing,
+        );
     }
     let credentials = PrivateCredentials {
         tokens: BTreeMap::from([(

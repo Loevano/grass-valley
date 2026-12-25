@@ -6,13 +6,27 @@ impl Processors {
     /// Validate production against independently admitted roster/configuration.
     /// Configurations must describe every processor Work task and every retained
     /// job/queue. This does not establish legacy wire-field presence or authorize
-    /// HTTP admission. Suspended jobs need their own future observation adapter.
+    /// HTTP admission. The read adapter separately checks R12 suspended intent;
+    /// direct callers must supply current, completed workplaces.
     pub fn validate_observation(
         &self,
         town: &Town,
         ledger: &Ledger,
         residents: &[crate::population::Resident],
         workplaces: &BTreeMap<BuildingId, Workplace>,
+    ) -> Result<(), Error> {
+        self.validate_observation_upgrades(town, ledger, residents, workplaces, &BTreeSet::new())
+    }
+
+    // Only the frozen adapter may supply upgrades after checking R12's retained
+    // helper/claim/task. The ordinary validator continues to require completion.
+    pub(crate) fn validate_observation_upgrades(
+        &self,
+        town: &Town,
+        ledger: &Ledger,
+        residents: &[crate::population::Resident],
+        workplaces: &BTreeMap<BuildingId, Workplace>,
+        upgrading: &BTreeSet<BuildingId>,
     ) -> Result<(), Error> {
         self.check_owner(town)?;
         if ledger.owner() != town.owner() {
@@ -31,8 +45,8 @@ impl Processors {
             if !kind_supported(&base.kind)
                 || store.policy.kind != base.kind
                 || store.policy.equipment != base.equipment
-                || store.policy.construction
-                || building.construction != ConstructionState::Complete
+                || (store.policy.construction || building.construction != ConstructionState::Complete)
+                    && !upgrading.contains(id)
                 // The queue is the only owner of a workshop request.
                 || base.request.is_some()
             {
@@ -68,7 +82,11 @@ impl Processors {
             let workplace = self.workplace(&id, base)?;
             let resident = roster.get(actor).ok_or(Error::Invalid)?;
             let state = town.actor(actor)?.state();
-            if !job.available(town, ledger)
+            let available = job.available(town, ledger)
+                || (upgrading.contains(&id)
+                    && town.building(&id)?.location == Tile { x: job.x, y: job.y }
+                    && ledger.store(&id)?.policy.kind == job.kind);
+            if !available
                 || !job.matches(town, actor)
                 || resident.assignment.as_ref() != Some(&id)
                 || resident.worker.job() != workplace.job()?
@@ -111,5 +129,32 @@ impl Processors {
             }
         }
         Ok(())
+    }
+}
+
+impl Processors {
+    pub(crate) fn has_workshop_history(&self) -> bool {
+        !self.workshops.is_empty()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.jobs.is_empty() && self.grain.is_empty() && self.workshops.is_empty()
+    }
+    /// Productive batch progress is separate from the R11 animation phase clock.
+    pub fn production_work(&self, actor: &ActorId) -> Option<(&str, Seconds)> {
+        self.jobs
+            .get(actor)
+            .filter(|j| j.active)
+            .map(|j| (j.output.as_str(), sec(j.elapsed)))
+    }
+    pub fn workplace_for(&self, town: &Town, actor: &ActorId) -> Result<Option<BuildingId>, Error> {
+        self.jobs.get(actor).map(|j| j.id(town)).transpose()
+    }
+    pub fn grain_work(&self, id: &BuildingId) -> Vec<(&str, Seconds)> {
+        self.grain
+            .get(id)
+            .into_iter()
+            .flatten()
+            .map(|p| (p.output.as_str(), sec(p.elapsed)))
+            .collect()
     }
 }

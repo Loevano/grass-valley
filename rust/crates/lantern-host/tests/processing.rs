@@ -1045,3 +1045,99 @@ fn frozen_processor_phase_clock_limits_and_pending_workplace_are_checked() {
     f.ledger = Ledger::new(owner(), q(0.), stores, vec![]).unwrap();
     assert!(f.observe().is_err());
 }
+
+#[test]
+fn independent_processor_configuration_roundtrips_and_rejects_private_stale_or_missing_facts() {
+    let mut f = Fixture::new("bakery", Stock::default());
+    f.workplace.recipe = Some("bread_rolls".into());
+    let config = Configurations::capture(
+        &f.town,
+        &f.ledger,
+        BTreeMap::from([(b(1), f.workplace.clone())]),
+    )
+    .unwrap();
+    let encoded = config.encode(&f.town, &f.ledger).unwrap();
+    assert_eq!(
+        Configurations::decode(&encoded, &f.town, &f.ledger).unwrap(),
+        config
+    );
+    for case in [
+        "version",
+        "owner",
+        "duplicate",
+        "kind",
+        "recipe",
+        "equipment",
+        "duplicate-equipment",
+        "private",
+        "nested-private",
+        "missing-recipe",
+    ] {
+        let mut saved: Value = serde_json::from_str(&encoded).unwrap();
+        match case {
+            "version" => saved["version"] = 2.into(),
+            "owner" => saved["town"] = "other".into(),
+            "duplicate" => {
+                let e = saved["entries"][0].clone();
+                saved["entries"].as_array_mut().unwrap().push(e);
+            }
+            "kind" => saved["entries"][0]["kind"] = "mill".into(),
+            "recipe" => saved["entries"][0]["recipe"] = "flour".into(),
+            "equipment" => saved["entries"][0]["equipment"] = serde_json::json!(["stone_oven"]),
+            "duplicate-equipment" => {
+                saved["entries"][0]["equipment"] = serde_json::json!(["stone_oven", "stone_oven"])
+            }
+            "private" => saved["credentials"] = "SYNTHETIC_PRIVATE".into(),
+            "nested-private" => saved["entries"][0]["credentials"] = "SYNTHETIC_PRIVATE".into(),
+            "missing-recipe" => {
+                saved["entries"][0]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("recipe");
+            }
+            _ => unreachable!(),
+        }
+        assert!(
+            Configurations::decode(&saved.to_string(), &f.town, &f.ledger).is_err(),
+            "{case}"
+        );
+        assert_eq!(config.encode(&f.town, &f.ledger).unwrap(), encoded);
+    }
+}
+
+#[test]
+fn frozen_production_and_grain_views_preserve_distinct_clocks_and_order() {
+    let mut f = Fixture::new("mill", goods(&[("wheat", 10.)]));
+    f.work(0.375);
+    assert_eq!(
+        f.processors.production_work(&a(1)),
+        Some(("flour", sec(0.375)))
+    );
+    assert_eq!(
+        f.processors.workplace_for(&f.town, &a(1)).unwrap(),
+        Some(b(1))
+    );
+    f.processors
+        .queue_grain_work(&f.town, &f.ledger, &b(1), sec(0.625))
+        .unwrap();
+    f.processors
+        .queue_grain_work(&f.town, &f.ledger, &b(1), sec(0.125))
+        .unwrap();
+    let saved = f.processors.encode(&f.town).unwrap();
+    f.processors = Processors::decode(&saved, &f.town, &f.ledger).unwrap();
+    assert_eq!(
+        f.processors.grain_work(&b(1)),
+        vec![("flour", sec(0.625)), ("flour", sec(0.125))]
+    );
+    let Task::Work { elapsed, .. } = f.town.actor(&a(1)).unwrap().state().task else {
+        panic!("work");
+    };
+    assert_eq!(elapsed, sec(0.));
+    assert!(!f.processors.is_empty());
+    f.observe().unwrap();
+    f.processors
+        .cancel(&mut f.town, &mut f.ledger, &a(1))
+        .unwrap();
+    assert_eq!(f.processors.production_work(&a(1)), None);
+    assert_eq!(f.processors.workplace_for(&f.town, &a(1)).unwrap(), None);
+}

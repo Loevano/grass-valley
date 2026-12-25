@@ -97,6 +97,8 @@ pub(super) fn check(record: &Node, building: &Building, site: &Site) -> Result<(
             "crop",
             "field",
             "tree",
+            "recipe",
+            "grain_work_queue",
         ],
     )?;
     default_number(record, "level", site.level as f64, 1.)?;

@@ -7,6 +7,7 @@ mod buildings;
 mod construction;
 mod ledger;
 mod people;
+mod production;
 mod work;
 pub(super) use work::{sources as work_sources, terrain as work_terrain};
 
@@ -322,8 +323,6 @@ pub(super) fn towns(
         let empty = crate::persistence::TownState::empty(state.ledger.clone());
         if encoded(state.trips.encode(native, &state.ledger))?
             != encoded(empty.trips.encode(native, &state.ledger))?
-            || encoded(state.processors.encode(native))?
-                != encoded(empty.processors.encode(native))?
             || encoded(state.fishers.encode(native))? != encoded(empty.fishers.encode(native))?
             || encoded(state.boats.encode(native))? != encoded(empty.boats.encode(native))?
             || state.livestock.is_some()
@@ -425,6 +424,7 @@ pub(super) fn towns(
             return Err(invalid("native/public building membership"));
         }
         agriculture::check(buildings, native, rules, state)?;
+        production::check(town, native, rules, state, building_world.builders())?;
         for (record, building) in buildings.iter().zip(native.buildings()) {
             buildings::check(record, building, &rules.sites[&building.id])?;
             let site = &rules.sites[&building.id];
@@ -508,6 +508,7 @@ pub(super) fn towns(
                 "worker_tool",
                 "pending_output",
                 "pending_workplace",
+                "production_work",
                 "construction_position",
                 "construction_target",
                 "construction_arrived",

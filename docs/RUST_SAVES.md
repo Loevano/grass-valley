@@ -72,6 +72,15 @@ exactly; automatic gameplay-stream adoption remains host integration work.
 
 ## Frozen worker observation evidence
 
+R20-1i.b.2 adds optional private `TownState.processor_configurations` evidence
+(version 1) for stable processor building membership, nullable recipe and equipment.
+It is captured independently of the public archive and checked against native
+storage on encoding/reload. Missing records retain old native save compatibility;
+HTTP production admission still requires independent configuration evidence.
+Productive progress/grain queues remain in the existing R15 owner, and R12/R11
+retain suspended intent/confirmed presentation. No live configuration owner,
+legacy actor hydration or save-on-GET behavior is introduced.
+
 R20-1h adds optional private `TownState.work_observations` records, with their own
 strict version-1 codec inside registry v1. Empty observations omit the new field,
 so existing generations still load without inventing history. Older binaries reject

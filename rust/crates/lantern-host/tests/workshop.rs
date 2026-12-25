@@ -808,3 +808,13 @@ fn frozen_workshop_stale_head_and_request_override_refuse_without_changes() {
     });
     assert!(f.observe().is_err());
 }
+
+#[test]
+fn consumed_workshop_id_history_is_not_an_empty_unported_owner() {
+    let mut f = Fixture::new("workshop");
+    f.queue("tools", 1);
+    let mut saved: Value = serde_json::from_str(&f.processors.encode(&f.town).unwrap()).unwrap();
+    saved["workshops"]["queues"] = serde_json::json!([]);
+    f.processors = Processors::decode(&saved.to_string(), &f.town, &f.ledger).unwrap();
+    assert!(!f.processors.is_empty());
+}

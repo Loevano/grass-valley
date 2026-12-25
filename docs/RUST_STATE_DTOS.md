@@ -196,6 +196,10 @@ No omitted feature is approved for removal. The saved subsystem matrix assigns:
   requests, amounts/remaining counts and ID high-water marks, retaining non-workshop
   v1 admission; see the [R15 audit](RUST_MIGRATION.md#r15-slice-3--workshop-queues-advanced-recipes-and-completion-audit).
   These do not hydrate ordinary worker saves or persist terrain/ledger generations.
+  R20-1i.b.2 persists independent private recipe/equipment evidence and checks
+  frozen processor progress, grain partials, reserved inputs and suspended upgrade
+  intent against those owners; legacy workshop IDs/queues remain 1i.b.3. This is
+  read-only synthetic compatibility, not live production or actor hydration.
 - R14–17: R14–15 implement offline trip/accounting, market and processor/queue
   owners. Full world/worker hydration and integration, farms/orchards/water/claims,
   fishing species/boats, barn animals and horses remain later work.

@@ -1057,3 +1057,61 @@ fn native_tools_copy_supported_legacy_model_versions_without_rewriting_private_f
         );
     }
 }
+
+#[test]
+fn independent_processor_configuration_survives_a_durable_generation() {
+    let scratch = Scratch::new();
+    let owner = Owner {
+        world: WorldId::new("processor-evidence").unwrap(),
+        town: TownId::new("town").unwrap(),
+    };
+    let mut ids = IdAllocator::new(owner.world.clone());
+    let id = ids.allocate(&owner).unwrap();
+    let town = Town::restore(
+        owner.clone(),
+        vec![Building {
+            id: id.clone(),
+            location: Tile { x: 3, y: 4 },
+            construction: ConstructionState::Complete,
+        }],
+        vec![],
+    )
+    .unwrap();
+    let ledger = Ledger::new(
+        owner.clone(),
+        q(0.),
+        vec![ResourceStore::new(id.clone(), StoragePolicy::new("bakery"))],
+        vec![],
+    )
+    .unwrap();
+    let mut workplace = crate::progression::Workplace::new("bakery");
+    workplace.recipe = Some("bread_rolls".into());
+    let config = crate::processing::Configurations::capture(
+        &town,
+        &ledger,
+        BTreeMap::from([(id, workplace)]),
+    )
+    .unwrap();
+    let mut state = TownState::empty(ledger);
+    state.processor_configurations = config.clone();
+    let model = ModelWorld::new(
+        owner.world.clone(),
+        TerrainSeed(7),
+        ids.high_water(),
+        vec![town],
+        PrivateCredentials::default(),
+    )
+    .unwrap();
+    let snapshot = RegistrySnapshot::capture(
+        Some(&owner.world),
+        vec![WorldSnapshot::capture(&model, &[state])],
+    );
+    let mut store = Store::create(&scratch.root()).unwrap();
+    store.commit(snapshot).unwrap();
+    drop(store);
+    let recovered = Store::open(&scratch.root()).unwrap().recover().unwrap();
+    assert_eq!(
+        recovered.registry.unwrap().worlds[0].towns[0].processor_configurations,
+        config
+    );
+}

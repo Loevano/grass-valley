@@ -34,6 +34,7 @@ pub struct TownState {
     pub trips: InputTrips,
     pub woodcutters: Woodcutters,
     pub processors: Processors,
+    pub processor_configurations: crate::processing::Configurations,
     pub fields: Fields,
     pub orchards: Orchards,
     pub fishers: Fishers,
@@ -52,6 +53,7 @@ impl TownState {
             trips: InputTrips::default(),
             woodcutters: Woodcutters::default(),
             processors: Processors::default(),
+            processor_configurations: Default::default(),
             fields: Fields::default(),
             orchards: Orchards::default(),
             fishers: Fishers::default(),
@@ -387,6 +389,8 @@ struct SavedTown {
     trips: Box<RawValue>,
     woodcutters: Box<RawValue>,
     processors: Box<RawValue>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    processor_configurations: Option<Box<RawValue>>,
     fields: Box<RawValue>,
     orchards: Box<RawValue>,
     fishers: Box<RawValue>,
@@ -472,6 +476,13 @@ fn encode_town(s: &TownState, town: &Town) -> Result<SavedTown> {
         trips: raw(&component(s.trips.encode(town, &s.ledger))?)?,
         woodcutters: raw(&component(s.woodcutters.encode(town))?)?,
         processors: raw(&component(s.processors.encode(town))?)?,
+        processor_configurations: if s.processor_configurations.is_empty() {
+            None
+        } else {
+            Some(raw(&component(
+                s.processor_configurations.encode(town, &s.ledger),
+            )?)?)
+        },
         fields: raw(&component(s.fields.encode(town, &s.ledger))?)?,
         orchards: raw(&component(s.orchards.encode(town, &s.ledger))?)?,
         fishers: raw(&component(s.fishers.encode(town))?)?,
@@ -582,6 +593,17 @@ impl Bundle {
                         &ledger,
                     ))?,
                     processors: component(Processors::decode(s.processors.get(), town, &ledger))?,
+                    processor_configurations: s
+                        .processor_configurations
+                        .map(|v| {
+                            component(crate::processing::Configurations::decode(
+                                v.get(),
+                                town,
+                                &ledger,
+                            ))
+                        })
+                        .transpose()?
+                        .unwrap_or_default(),
                     fields: component(Fields::decode(s.fields.get(), town, &ledger))?,
                     orchards: component(Orchards::decode(s.orchards.get(), town, &ledger))?,
                     fishers,

@@ -16,6 +16,9 @@ pub(super) struct Workshops {
     pub queues: BTreeMap<BuildingId, Vec<WorkshopOrder>>,
 }
 impl Workshops {
+    pub(super) fn is_empty(&self) -> bool {
+        self.next == 0 && self.queues.is_empty()
+    }
     pub fn head(&self, id: &BuildingId) -> Option<&WorkshopOrder> {
         self.queues.get(id).and_then(|q| q.first())
     }
