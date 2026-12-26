@@ -274,9 +274,9 @@ only after work is performed. Keep unfinished stages visible in the roadmap.
 | R22 | Shared-destination routing | R21 | Not started |
 | R23 | Cross-host benchmarks and release readiness | R22, or documented deferral | Not started |
 | R24 | Default-host cutover and Python retirement | R23 | Not started |
-| R25 | Decide Rust browser/client scope | R24 | Not started; optional |
-| R26 | Share selected core rules through WebAssembly | R25 | Not started; optional |
-| R27 | Full Rust client prototype and staged replacement | R25; R26 if useful | Not started; optional |
+| R25 | Decide Rust browser/client scope | Product choice | Native macOS with Bevy approved |
+| R26 | Share selected core rules through WebAssembly | R25 | Skipped for native client |
+| R27 | Full Rust client prototype and staged replacement | R25 | Temporary native preview implemented, parity pending |
 
 R01-R03 establish trustworthy behavior. R04-R11 establish the Rust core.
 R12-R18 cover gameplay. R19-R21 make a complete disposable Rust game playable.
@@ -5573,67 +5573,43 @@ and commit the completed migration step.
 
 ## R25 — Decide client scope
 
-**Optional; documentation/prototype stage.** A completed Rust host is a useful end
-point. Full Rust gameplay does not require replacing browser UI code.
+Native macOS with Bevy is the chosen target. Keep the angled 2D artwork,
+town ownership, co-op and gameplay. A separate native save format is approved.
+Preserve existing worlds untouched. Conversion is optional for the new app.
+The existing host migration retains its own compatibility and release gates.
 
-Compare: keep the current browser; share selected core rules through WebAssembly;
-or build a full Rust client, evaluating an engine such as Bevy. Decide browser-only
-versus native distribution, artwork compatibility, DOM/UI requirements, accessibility,
-input support, deployment, asset packaging, and expected maintenance cost.
-
-**Done when:** a written decision identifies benefits and costs, and a small
-throwaway prototype proves the highest-risk assumption. Record the user's material
-platform/product choices before committing to a renderer rewrite.
-
-```text
-Read AGENTS.md and docs/RUST_MIGRATION.md. Execute R25 only. Compare retaining the
-browser, sharing Rust rules through WebAssembly, and a full Rust client/engine.
-Evaluate platform, UI, rendering/assets, accessibility, packaging, and maintenance
-requirements using current primary documentation and a bounded prototype if useful.
-Ask about material product choices. Record the decision and remaining work; do not
-start wholesale client replacement. Validate relevant artifacts and commit.
-```
+Bevy lets the client use lantern-core directly, render terrain meshes and sprites
+on the GPU and package the artwork without a browser. This adds a native build,
+packaging and accessibility workload. Keep the browser available for its complete
+UI and existing worlds. Native development can proceed alongside R20–24.
 
 ## R26 — Share selected rules through WebAssembly
 
-**Optional; requires the R25 decision.**
-
-**Slices:** (1) deterministic collision/movement module and bindings;
-(2) founder prediction integration; (3) parity, build, and load-time verification.
-
-Keep HTTP, disk I/O, host scheduling, and authoritative state outside the shared
-browser module. Exchange small explicit inputs; avoid copying the whole world per
-frame. Validate JS/Wasm boundary cost and memory. Preserve prediction/reconciliation,
-keyboard customization, boats/mounts, and fallback/error behavior. Shared code alone
-does not make browsers authoritative or require client work-route searches.
-
-**Done when:** native and browser rule vectors agree; player controls remain prompt;
-asset/build instructions work; browser compatibility and frame budgets hold.
-
-```text
-Read AGENTS.md and docs/RUST_MIGRATION.md. Execute the first unfinished slice of
-R26 only if the client decision authorizes it. Share the selected pure movement/
-collision rules through WebAssembly with narrow inputs and native/browser parity
-tests. Preserve host authority, prediction/reconciliation, controls, and access rules.
-Measure boundary/load/frame costs rather than assuming a benefit. Update browser
-setup, coverage/progress, validate the affected set, and commit the completed slice.
-```
+Skipped. The native app links lantern-core directly.
 
 ## R27 — Full Rust client
 
-**Optional; requires explicit R25 scope.** This is a separate project within the
-migration, not a single coding prompt. Before implementation, expand this section
-into bounded tasks with the same completion and rollback structure.
+The [preview](../README.md#native-macos-preview) embeds an atlas exported from
+the existing Canvas building, resource and player painters at twice base scale.
+Version 1 peers generate the same fixed starter. The host processes one command
+per player per 100 ms and sends changed players and appended buildings over TCP.
+Rendering interpolates confirmed positions. Temporary town slots and immediate
+construction let us exercise the client before live host integration.
 
-Suggested slices, each with its own prompt and commit:
+Remaining checkpoints, each opt-in with the browser as fallback:
 
-1. Engine/build/platform skeleton and read-only connection to a disposable host.
-2. Isometric projection, camera, terrain chunks, depth ordering, and existing assets.
-3. Founder input/prediction, remote players, selection, placement/move previews.
-4. Host-confirmed worker playback, profession/boat/animal/NPC presentation.
-5. Build/villager/storage/resource/upgrade/world/account panels and keyboard settings.
-6. Trading, stories, equipment, adventures, reconnect, and missing-feature audit.
-7. Both-client end-to-end checks, frame/latency comparisons, packaging, and cutover.
+1. Connect the existing Rust construction and worker models. Verify assignment,
+   travel, resource accounting, cancellation and move previews against host rules.
+2. Connect native durable generations, world selection and account ownership.
+   Verify restart, disconnect, reconnect and isolation from old saves.
+3. Stream expanded terrain and complete biome, water, chest, profession, boat,
+   animal and NPC artwork. Check seams, depth and camera controls at all zooms.
+4. Add movement prediction and reconciliation. Test four Macs, latency,
+   interrupted frames, slot ownership and host shutdown.
+5. Complete accessible panels, rebinding, storage, upgrades, trading, stories,
+   equipment and adventures. Audit all browser actions against the native client.
+6. Measure frame times and network traffic on target Macs, test packaging and
+   rollback and require explicit cutover approval.
 
 Keep the old browser selectable until complete coverage and performance gates pass.
 Host APIs stay independent of renderer internals. Preserve artwork and familiar
@@ -5642,14 +5618,6 @@ controls unless a separately reviewed product decision changes them.
 **Done when:** all client features and usability requirements are verified on target
 platforms, performance is measured, distribution/reconnect works, and an explicit
 client cutover has passed. Remove the old client only in a later accepted slice.
-
-```text
-Read AGENTS.md and docs/RUST_MIGRATION.md. Execute only planning for R27: expand the
-approved full Rust client direction into small independently testable tasks and
-copyable prompts covering every existing browser feature. Keep the current client
-usable and define parity, performance, packaging, and rollback gates. Do not replace
-the renderer yet. Validate the expanded plan, update progress/roadmap, and commit.
-```
 
 ## Reusable continuation prompt
 

@@ -10,10 +10,19 @@ and cache rules are in [Backend](BACKEND.md#cached-zoomed-out-map).
 | 3     | Scalable villager pathfinding       | Host queue implemented; cache refinement and shared navigation remain | Keep movement responsive as villager counts and towns grow, with bounded routing work. |
 | 4     | Rust migration | R17 fishing/boats/barns and R18 population/villages/NPC stories/trade/founder activities implemented offline; horses/adventures, host integration and release acceptance remain open | Follow the [staged plan and prompts](RUST_MIGRATION.md), preserving playable checkpoints and saved worlds. |
 
+## Native macOS game
+
+The [Bevy preview](../README.md#native-macos-preview) supports a temporary
+four-town starter, founder movement, zoom, three instant placements, and
+host-confirmed LAN updates. The [native plan](RUST_MIGRATION.md#r27--full-rust-client)
+tracks the remaining work. Next connect authoritative construction, worker
+assignments and production, then native save/reload and stable player ownership.
+Keep the browser version available during development.
+
 ## Rust migration
 
 The [Rust migration plan](RUST_MIGRATION.md) contains 24 host-migration stages and
-three optional client stages, each with a copyable prompt and completion criteria.
+a separate native client track. The host stages retain their own acceptance criteria.
 The [R01 contracts and coverage audit](RUST_CONTRACTS.md) is complete; Rust now has an experimental workspace and transport smoke CLI without gameplay.
 The proposed sequence keeps Python as the normal
 host while the Rust core, feature coverage, save compatibility, and browser contract

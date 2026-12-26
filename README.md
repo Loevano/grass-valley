@@ -3,6 +3,35 @@
 A first playable village prototype for a cozy medieval cooperative game.
 One Mac hosts; up to four players can build separate towns in the same saved world.
 
+## Native macOS preview
+
+From the repository root, with Cargo and the Rust toolchain in `rust/rust-toolchain.toml`:
+
+```sh
+cd rust
+cargo run --locked -p lantern-native
+```
+
+This opens a temporary solo world. WASD moves the founder. Scroll to zoom.
+Choose Cottage, Well or Woodcutter with the buttons or 1–3, then left-click
+a free tile near your town hall. Red previews indicate blocked placements.
+Right-click or Escape cancels. Buildings appear immediately and cost wood.
+Workers, production and saving are pending. Closing the host ends the session.
+The preview never opens browser saves.
+
+For up to four people on a **trusted LAN**, run from `rust/` on matching builds:
+
+```sh
+cargo run --locked -p lantern-native -- --host
+# On another Mac, substitute the host's LAN IP
+cargo run --locked -p lantern-native -- --join 192.168.1.20
+```
+
+Only `--host` listens on TCP port 47821 on all IPv4 interfaces. Guest slots
+are unauthenticated and reused in connection order, including their remaining
+wood and buildings. Do not expose the port to the internet. Use the existing
+browser game below for persistent worlds and full gameplay.
+
 ## Start the host
 
 Requires Python 3.9 or newer. From this folder:

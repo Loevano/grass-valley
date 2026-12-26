@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/lantern-core", "crates/lantern-host"]
+members = ["crates/lantern-core", "crates/lantern-host", "crates/lantern-native"]
 resolver = "3"
 
 [workspace.package]
